@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.LostInSpacexoxo/hl-cex-hedge-mcp",
+  "title": "Hyperliquid CEX Hedge",
+  "description": "Compare funding and basis, plan hedges and submit guarded paired orders.",
+  "repository": {
+    "url": "https://github.com/LostInSpacexoxo/hl-cex-hedge-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "hl-cex-hedge-mcp",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

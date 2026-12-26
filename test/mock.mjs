@@ -89,6 +89,7 @@ const kf = (data) => ({ result: "success", ...data });
 const spotPair = "ETHUSD",
   perp = "PF_ETHUSD";
 let canceled = false;
+let cancelAttempts = 0;
 function reply(path, body, headers, method) {
   const url = new URL(path, "https://mock.invalid");
   const route = url.pathname,
@@ -324,6 +325,8 @@ function reply(path, body, headers, method) {
     }
     if (method === "DELETE") {
       if (q.get("orderId") !== orderId) throw Error("foreign cancellation");
+      if (process.env.MOCK_OUTCOME === "defer" && ++cancelAttempts === 1)
+        return null;
       canceled = true;
     }
     return {

@@ -199,3 +199,43 @@ test("official Streamable HTTP client negotiates and plans a mocked spot hedge",
   assert.equal(p.legs[1].fundingRate, 0);
   assert.equal(p.legs[1].side, "buy");
 });
+for (const transport of ["http", "stdio"]) {
+  test(
+    transport + " explicit cancellation recovers after unsuccessful cleanup",
+    async (t) => {
+      const { call, close } = await session(transport, {
+        mock: true,
+        keys: true,
+        live: true,
+        outcome: "defer",
+      });
+      t.after(close);
+      const h = await call(names[4], trade);
+      const args = { hedgeId: h.hedgeId };
+      assert.equal(h.residualBase, null);
+      assert.equal(h.orders[1].state, "open");
+      await assert.rejects(
+        call(names[6], { ...args, dryRun: false }),
+        /confirmLive/,
+      );
+      await assert.rejects(
+        call(names[6], {
+          ...args,
+          dryRun: false,
+          confirmLive: true,
+          orderId: "123",
+        }),
+        /Invalid/,
+      );
+      assert.equal((await call(names[6], args)).dryRun, true);
+      assert.equal((await call(names[5], args)).orders[1].state, "open");
+      const closed = await call(names[6], {
+        ...args,
+        dryRun: false,
+        confirmLive: true,
+      });
+      assert.equal(closed.orders[1].state, "closed");
+      assert.equal(closed.residualBase, "-0.22");
+    },
+  );
+}

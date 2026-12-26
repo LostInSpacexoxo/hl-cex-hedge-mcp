@@ -157,3 +157,45 @@ for (const transport of ["stdio", "http"]) {
     );
   }
 }
+for (const transport of ["http", "stdio"]) {
+  test(transport + " concurrent invocations share a reservation", async (t) => {
+    const { call, close } = await session(transport, {
+      mock: true,
+      live: true,
+      keys: true,
+    });
+    t.after(close);
+    const both = await Promise.allSettled([
+      call(names[4], trade),
+      call(names[4], trade),
+    ]);
+    assert.equal(
+      both.filter(
+        (x) => x.status === "rejected" && /pending/.test(x.reason.message),
+      ).length,
+      1,
+    );
+    const h = both.find((x) => x.status === "fulfilled").value;
+    assert.equal(h.residualBase, "-0.22");
+  });
+}
+test("official Streamable HTTP client negotiates and plans a mocked spot hedge", async (t) => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StreamableHTTPClientTransport } =
+    await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
+  const { url, close } = await session("http", { mock: true });
+  const client = new Client({ name: "http-smoke", version: "1" });
+  t.after(async () => {
+    await client.close();
+    await close();
+  });
+  await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+  assert.equal((await client.listTools()).tools.length, 7);
+  const { structuredContent: p } = await client.callTool({
+    name: "plan_hedge",
+    arguments: { ...example, kind: "spot" },
+  });
+  assert.equal(p.dryRun, true);
+  assert.equal(p.legs[1].fundingRate, 0);
+  assert.equal(p.legs[1].side, "buy");
+});

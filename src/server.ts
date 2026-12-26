@@ -197,13 +197,11 @@ export function createServer({ live = false, ledger = new Ledger() } = {}) {
     "Submit opposite IOC limits concurrently up to $100 gross. Reconcile and cancel remaining orders. Never retry unknown submissions.",
     pair.extend(consent),
     async (p) => {
-      const submit = authorized(p);
-      const start = Date.now();
+      if (authorized(p))
+        return { dryRun: false, ...(await ledger.execute(() => quote(p))) };
       const plan = await quote(p);
       enforceCaps(plan);
-      if (!submit) return { dryRun: true, ...plan };
-      check(Date.now() - start < 10000, "Quote expired");
-      return { dryRun: false, ...(await ledger.execute(plan)) };
+      return { dryRun: true, ...plan };
     },
     true,
   );

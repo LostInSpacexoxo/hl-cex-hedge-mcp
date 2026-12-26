@@ -27,14 +27,17 @@ test("reserve before submission, reconcile partials and cancel acknowledged IDs 
     },
   }));
   await assert.rejects(
-    ledger.execute({ ...plan, grossUsd: "100.00000000001" }),
+    ledger.execute(async () => ({ ...plan, grossUsd: "100.00000000001" })),
   );
   await assert.rejects(
-    ledger.execute({ ...plan, legs: [...plan.legs, ...plan.legs] }),
+    ledger.execute(async () => ({
+      ...plan,
+      legs: [...plan.legs, ...plan.legs],
+    })),
   );
   const [a, b] = await Promise.allSettled([
-    ledger.execute(plan),
-    ledger.execute(plan),
+    ledger.execute(async () => plan),
+    ledger.execute(async () => plan),
   ]);
   assert.equal(b.status, "rejected");
   assert.equal(a.value.residualBase, "0.2");
@@ -59,11 +62,49 @@ test("ambiguous submissions are neither retried nor treated as zero fills", asyn
       cancels++;
     },
   }));
-  const h = await ledger.execute(plan);
+  const h = await ledger.execute(async () => plan);
   assert.equal(h.residualBase, null);
   assert.equal(h.confirmedNetBase, "-0.2");
   await ledger.lookup(h.hedgeId, "cancel");
-  await assert.rejects(ledger.execute(plan));
+  await assert.rejects(ledger.execute(async () => plan));
   assert.equal(submits, 2);
   assert.equal(cancels, 0);
+});
+test("failed preflight prevents either submission and releases reservation", async () => {
+  let attempts = 0;
+  const ledger = new Ledger(() => ({
+    async prepare() {
+      throw Error("account unavailable");
+    },
+    async submit() {
+      attempts++;
+    },
+  }));
+  await assert.rejects(
+    ledger.execute(async () => plan),
+    /account unavailable/,
+  );
+  await assert.rejects(
+    ledger.execute(async () => plan),
+    /account unavailable/,
+  );
+  assert.equal(attempts, 0);
+});
+test("unverified cancellation keeps partial fills and reserves both orders", async () => {
+  const ledger = new Ledger(() => ({
+    async submit() {
+      return { id: 123, update: { state: "open", filled: ".1" } };
+    },
+    async status() {
+      return { state: "closed", filled: 0 };
+    },
+    async cancel() {
+      throw Error();
+    },
+  }));
+  const h = await ledger.execute(async () => plan);
+  assert.equal(h.residualBase, null);
+  assert.equal(h.confirmedNetBase, "-0.09");
+  assert.ok(h.orders.every((o) => o.state === "unknown"));
+  await assert.rejects(ledger.execute(async () => plan));
 });

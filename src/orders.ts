@@ -19,6 +19,7 @@ export type Update = {
   filled?: unknown;
 };
 export interface Ticket {
+  prepare?(): Promise<void>;
   submit(): Promise<{ id?: unknown; update?: Update }>;
   status(id: string): Promise<Update>;
   cancel(id: string): Promise<unknown>;
@@ -39,7 +40,9 @@ function state(status: unknown, filled: unknown): Update {
       "rejected",
       "deactivated",
       "partiallyfilledcanceled",
-      "iocanceled",
+      "partiallyfilledcancelled",
+      "mmp_canceled",
+      "ioccanceled",
       "ioccancelled",
     ].includes(value)
   )
@@ -75,6 +78,16 @@ export function ticket(leg: Leg): Ticket {
       network,
     );
     return {
+      async prepare() {
+        const [asset] = await Promise.all([
+          c.resolveAsset(symbol),
+          c.getAccountAddress(),
+        ]);
+        check(
+          asset.kind === "perp" && asset.canonicalName === symbol,
+          "Invalid Hyperliquid instrument",
+        );
+      },
       async submit() {
         const result = await c.submitOrder({
           orders: [

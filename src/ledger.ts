@@ -32,6 +32,9 @@ class Tracked {
     } else check(next.state === "unknown" || next.state === "open");
     this.state = next.state;
   }
+  prepare() {
+    return this.order.prepare?.();
+  }
   async submit() {
     try {
       const { id, update } = await this.order.submit();
@@ -91,6 +94,9 @@ class Hedge {
   get unsettled() {
     return this.busy || this.orders.some((x) => x.unsettled);
   }
+  async prepare() {
+    await Promise.all(this.orders.map((o) => o.prepare()));
+  }
   async run(action: "execute" | "status" | "cancel") {
     check(!this.busy, "Hedge reconciliation in progress");
     this.busy = true;
@@ -130,18 +136,29 @@ class Hedge {
 export class Ledger {
   private records = new Map<string, Hedge>();
   constructor(private readonly create: (l: Leg) => Ticket = ticket) {}
-  async execute(plan: Plan) {
-    enforceCaps(plan);
+  private placing = false;
+  async execute(quote: () => Promise<Plan>) {
     // No await before the reservation. All HTTP transports share this ledger.
     check(
-      !Array.from(this.records.values()).some((h) => h.unsettled),
+      !this.placing &&
+        !Array.from(this.records.values()).some((h) => h.unsettled),
       "Execution pending or unknown. Reconcile before another submission.",
     );
-    const h = new Hedge(plan, this.create);
-    this.records.set(h.hedgeId, h);
-    if (this.records.size > 500)
-      this.records.delete(this.records.keys().next().value!);
-    return h.run("execute");
+    this.placing = true;
+    try {
+      const start = Date.now();
+      const plan = await quote();
+      enforceCaps(plan);
+      const h = new Hedge(plan, this.create);
+      await h.prepare();
+      check(Date.now() - start < 10000, "Quote expired");
+      this.records.set(h.hedgeId, h);
+      if (this.records.size > 500)
+        this.records.delete(this.records.keys().next().value!);
+      return await h.run("execute");
+    } finally {
+      this.placing = false;
+    }
   }
   async lookup(id: string, action: "status" | "cancel" | "preview") {
     const h = this.records.get(id);

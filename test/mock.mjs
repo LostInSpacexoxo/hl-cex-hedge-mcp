@@ -98,8 +98,62 @@ function reply(path, body, headers, method) {
     typeof body === "string"
       ? Object.fromEntries(new URLSearchParams(body))
       : body;
-  const event = { route, method };
+  const event = {
+    route,
+    method,
+    authenticated: !!(
+      headers["x-mbx-apikey"] ||
+      headers["x-bapi-api-key"] ||
+      headers["ok-access-key"] ||
+      headers["access-key"] ||
+      headers["kc-api-key"] ||
+      headers.key ||
+      headers.apikey ||
+      headers["api-key"]
+    ),
+  };
   events.push(event);
+  if (match("/order/realtime"))
+    return bybit({
+      list: [{ orderId, orderStatus: "PartiallyFilled", cumExecQty: "0.2" }],
+    });
+  if (match("/order/cancel")) return bybit({ orderId });
+  if (match("/v5/trade/order") && method === "GET")
+    return ok({
+      ordId: orderId,
+      state: "partially_filled",
+      accFillSz: q.get("instId").endsWith("SWAP") ? "20" : "0.2",
+    });
+  if (match("/v5/trade/cancel-order"))
+    return ok({ ordId: orderId, sCode: "0" });
+  if (match("/trade/orderInfo"))
+    return bit([{ orderId, status: "partially_filled", baseVolume: "0.2" }]);
+  if (match("/order/detail"))
+    return bit({ orderId, state: "partially_filled", baseVolume: "0.2" });
+  if (match("/cancel-order")) return bit({ orderId });
+  if (match("/orders/123")) {
+    if (headers["kc-api-partner"])
+      return ku({
+        id: orderId,
+        active: true,
+        status: "open",
+        dealSize: route.includes("/hf/") ? "0.2" : 20,
+      });
+    return {
+      id: 123,
+      status: "open",
+      left: route.includes("/spot/") ? "0.22" : 22,
+    };
+  }
+  if (match("/QueryOrders"))
+    return kraken({ [orderId]: { status: "open", vol_exec: "0.2" } });
+  if (match("/CancelOrder")) return kraken({ count: 1 });
+  if (match("/orders/status"))
+    return kf({
+      orders: [{ order: { orderId, filled: 0.2 }, status: "ENTERED_BOOK" }],
+    });
+  if (match("/cancelorder"))
+    return kf({ cancelStatus: { status: "cancelled" } });
   if (match("/info")) return info[body.type];
   if (match("/exchange")) {
     const { action, signature } = body;

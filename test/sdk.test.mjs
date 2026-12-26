@@ -44,8 +44,9 @@ for (const venue of exchanges)
                 : 8,
         );
         assert.equal(p.legs[1].fundingRate, kind === "spot" ? 0 : 0.0004);
-        assert.ok(events.every((e) => e.method === "GET"));
-        const { id } = await ticket(p.legs[1]).submit();
+        assert.ok(events.every((e) => e.method === "GET" && !e.authenticated));
+        const order = ticket(p.legs[1]);
+        const { id } = await order.submit();
         assert.equal(String(id), "123");
         const event = events.at(-1);
         assert.equal(event.signed, true, event.route);
@@ -59,6 +60,14 @@ for (const venue of exchanges)
             event.channel,
             kind === "spot" && venue === "kucoin" ? "NODESDK" : channels[venue],
           );
+        const result = await order.status(String(id));
+        assert.equal(result.state, "open");
+        assert.equal(Number(result.filled) * Number(p.legs[1].unitBase), 0.2);
+        await order.cancel(String(id));
+        assert.ok(
+          events.at(-1).method === "DELETE" ||
+            events.at(-1).route.toLowerCase().includes("cancel"),
+        );
       },
     );
   }

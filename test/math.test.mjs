@@ -137,3 +137,41 @@ test("unprofitable direction never breaks even and contracts convert to base", (
     }),
   );
 });
+test("reject off-grid limits, invalid funding, grids and contract units", () => {
+  for (const [grid, rate, hours, unit] of [
+    [0, 0, 8, 1],
+    [1, "", 8, 1],
+    [1, 0, 0, 1],
+    [1, 0, 8, -1],
+    [1, Infinity, 8, 1],
+    [NaN, 0, 8, 1],
+  ]) {
+    assert.throws(() =>
+      market(
+        "bybit",
+        "ETHUSDT",
+        "perp",
+        book,
+        grid,
+        1,
+        1,
+        0,
+        rate,
+        hours,
+        unit,
+      ),
+    );
+  }
+  const m = market("bybit", "ETHUSDT", "perp", book, 2, 0.001, 0.001, 0, 0, 8);
+  assert.throws(
+    () =>
+      compare(hl, m, {
+        baseSize: 0.3,
+        hlSide: "sell",
+        hours: 1,
+        hlFeeBps: 0,
+        cexFeeBps: 0,
+      }),
+    /grid/,
+  );
+});

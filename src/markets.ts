@@ -120,7 +120,9 @@ export async function central(
           levels,
           i.priceFilter.tickSize,
           i.lotSizeFilter.basePrecision,
-          i.lotSizeFilter.minOrderQty || i.lotSizeFilter.basePrecision,
+          Number(i.lotSizeFilter.minOrderQty) > 0
+            ? i.lotSizeFilter.minOrderQty
+            : i.lotSizeFilter.basePrecision,
           i.lotSizeFilter.minOrderAmt,
           0,
           1,

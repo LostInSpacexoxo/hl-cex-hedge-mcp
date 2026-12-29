@@ -1,20 +1,27 @@
 # hl-cex-hedge-mcp
 
-```sh
-npm install hl-cex-hedge-mcp@0.1.0
-npx -y hl-cex-hedge-mcp@0.1.0
-```
-
 **Live trading disclosure** — `@siebly/hyperliquid-api` **1.2.0** uses referral code **SIEBLY** and a **0.1% builder-fee approval**. On a trading action the SDK can submit a referral and, for an eligible signer, a fee approval. Approval can persist beyond the session. The model includes 0.1% of each Hyperliquid fill on both entry and exit, in addition to taker fees. Review this before enabling `--live`.
 
-This Node.js 20+ ESM server compares Hyperliquid perpetuals with linear perpetuals and spot on seven CEXs. It starts on stdio with no credentials and simulates writes by default. The npm commands target the published release. To install the source from GitHub instead, use the following commands.
+This Node.js 20+ ESM server compares Hyperliquid perpetuals with linear perpetuals and spot on seven CEXs. It starts on stdio with no credentials and simulates writes by default.
+
+## Install from GitHub
+
+Run directly from [GitHub](https://github.com/LostInSpacexoxo/hl-cex-hedge-mcp) with Node.js 20+ and Git. The Git install uses `prepare` to compile TypeScript.
 
 ```sh
-npm install github:LostInSpacexoxo/hl-cex-hedge-mcp
-npx hl-cex-hedge-mcp --help
+npx -y github:LostInSpacexoxo/hl-cex-hedge-mcp --help
 ```
 
-The Git install uses `prepare` to compile TypeScript. The npm tarball contains compiled JavaScript. The installed CLI printed this help during package verification.
+Or clone and build:
+
+```sh
+git clone https://github.com/LostInSpacexoxo/hl-cex-hedge-mcp.git
+cd hl-cex-hedge-mcp
+npm ci
+node dist/cli.js
+```
+
+During package verification, the installed CLI printed this help:
 
 ```text
 hl-cex-hedge-mcp [--http --port 3000] [--live] [--help]
@@ -28,7 +35,7 @@ Use one of these stdio configurations. Keep credentials out of configuration fil
 **Claude Code**
 
 ```sh
-claude mcp add --transport stdio hl-cex-hedge -- npx -y hl-cex-hedge-mcp@0.1.0
+claude mcp add --transport stdio hl-cex-hedge -- npx -y github:LostInSpacexoxo/hl-cex-hedge-mcp
 ```
 
 **Claude Desktop** — merge into `claude_desktop_config.json`.
@@ -38,7 +45,7 @@ claude mcp add --transport stdio hl-cex-hedge -- npx -y hl-cex-hedge-mcp@0.1.0
   "mcpServers": {
     "hl-cex-hedge": {
       "command": "npx",
-      "args": ["-y", "hl-cex-hedge-mcp@0.1.0"]
+      "args": ["-y", "github:LostInSpacexoxo/hl-cex-hedge-mcp"]
     }
   }
 }
@@ -51,7 +58,7 @@ claude mcp add --transport stdio hl-cex-hedge -- npx -y hl-cex-hedge-mcp@0.1.0
   "mcpServers": {
     "hl-cex-hedge": {
       "command": "npx",
-      "args": ["-y", "hl-cex-hedge-mcp@0.1.0"]
+      "args": ["-y", "github:LostInSpacexoxo/hl-cex-hedge-mcp"]
     }
   }
 }
@@ -62,13 +69,13 @@ claude mcp add --transport stdio hl-cex-hedge -- npx -y hl-cex-hedge-mcp@0.1.0
 ```toml
 [mcp_servers.hl-cex-hedge]
 command = "npx"
-args = ["-y", "hl-cex-hedge-mcp@0.1.0"]
+args = ["-y", "github:LostInSpacexoxo/hl-cex-hedge-mcp"]
 ```
 
 **Streamable HTTP**
 
 ```sh
-npx -y hl-cex-hedge-mcp@0.1.0 --http --port 3000
+npx -y github:LostInSpacexoxo/hl-cex-hedge-mcp --http --port 3000
 ```
 
 Point the client at `http://127.0.0.1:3000/mcp`. The stateless transport accepts JSON POSTs and returns JSON responses. It rejects foreign hosts and cross-origin browser requests. Use the bound port with host `127.0.0.1` or `localhost`. No separate SSE stream is needed. All clients on this listener share the same in-memory order ledger. **Any process with loopback access can call the tools.** Keep the listener private, especially in live mode. Use stdio on shared machines. Send SIGINT or SIGTERM to stop the server. Stdio also exits on EOF. Diagnostics go to stderr.
@@ -196,6 +203,70 @@ node scripts/examples.mjs
 ~~~
 
 The requested 0.42349 ETH rounds down to 0.42. Each opening order consumes two levels. The short earns 0.02% hourly and the long pays 0.04% every four hours. Over 48 hours, $0.205632 in funding falls short of $0.429418 in costs. The 100 bps premium only becomes an additional gain in the convergence scenario.
+
+## Recorded MCP sessions
+
+Recorded on 2026-12-29 by sending raw JSON-RPC to the built server. `>` is the request and `<` is the response. Full session records are in the [test report](docs/test-report.md).
+
+**stdio, live public data, no credentials.** Both transports discovered seven tools. The read tools are annotated read-only; `execute_hedge` and `cancel_hedge_orders` are annotated as write operations.
+
+```text
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"raw-jsonrpc","version":"1"}}}
+< {"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"hl-cex-hedge-mcp","version":"0.1.0"},"instructions":"Hyperliquid SDK 1.2.0 uses referral code SIEBLY and may submit 0.1% builder-fee approval. The model charges 0.1% on each Hyperliquid fill. Always review matched size, cost assumptions and residuals. Simulation only."},"jsonrpc":"2.0","id":1}
+> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"scan_hedge_opportunities","arguments":{"coin":"ETH","baseSize":0.02,"hours":24,"exchanges":["binance","bybit","okx","gateio"],"kind":"both"}}}
+```
+
+The scan returned 12 opportunities and `failures: []`.
+
+| Venue | Market | Symbol | Mid | Funding rate | Interval hours |
+| --- | --- | --- | ---: | ---: | ---: |
+| hyperliquid | perp | ETH | 1542.55 | 0.0000103054 | 1 |
+| okx | perp | ETH-USDT-SWAP | 1542.415 | 0.0000396493153491 | 8 |
+| binance | perp | ETHUSDT | 1542.585 | 0.00007073 | 8 |
+| gateio | perp | ETH_USDT | 1542.675 | 0.0000729 | 8 |
+| bybit | perp | ETHUSDT | 1542.545 | 0.00007811 | 8 |
+| okx | spot | ETH-USDT | 1543.155 | 0 | n/a |
+| gateio | spot | ETH_USDT | 1543.215 | 0 | n/a |
+| binance | spot | ETHUSDT | 1543.255 | 0 | n/a |
+| bybit | spot | ETHUSDT | 1543.335 | 0 | n/a |
+
+```text
+> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"plan_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":0.02,"hours":24}}}
+< {"result":{"content":[{"type":"text","text":"{\"dryRun\":true,\"baseSize\":\"0.02\",\"commonLot\":\"0.001\",\"grossUsd\":\"61.7054\",\"hours\":24,\"basisBps\":-1.06954298,\"hourlyFundingUsd\":0.00004133,\"expectedFundingUsd\":0.0009918,\"slippageUsd\":0.0022,\"entryFeesUsd\":0.03239514,\"exitFeesUsd\":0.03239592,\"builderFeesUsd\":0.061702,\"totalCostUsd\":0.12869306,\"netExpectedPnlUsd\":-0.12770126,\"ifBasisClosesPnlUsd\":-0.13100126,\"breakevenHours\":3114.16610234,\"legs\":[{\"venue\":\"hyperliquid\",\"symbol\":\"ETH\",\"kind\":\"perp\",\"side\":\"sell\",\"quantity\":\"0.02\",\"unitBase\":\"1\",\"lotBase\":\"0.0001\",\"tick\":\"0.1\",\"limit\":\"1542.5\",\"mid\":1542.55,\"entryVwap\":1542.5,\"exitVwap\":1542.6,\"entrySlippageUsd\":0.001,\"exitSlippageUsd\":0.001,\"fundingRate\":0.0000101817,\"intervalHours\":1,\"hourlyRate\":0.0000101817,\"feeBps\":4.5},{\"venue\":\"binance\",\"symbol\":\"ETHUSDT\",\"kind\":\"perp\",\"side\":\"buy\",\"quantity\":\"0.02\",\"unitBase\":\"1\",\"lotBase\":\"0.001\",\"tick\":\"0.01\",\"limit\":\"1542.72\",\"mid\":1542.715,\"entryVwap\":1542.72,\"exitVwap\":1542.71,\"entrySlippageUsd\":0.0001,\"exitSlippageUsd\":0.0001,\"fundingRate\":0.00007073,\"intervalHours\":8,\"hourlyRate\":0.00000884125,\"feeBps\":6}]}"}],"structuredContent":{"dryRun":true,"baseSize":"0.02","commonLot":"0.001","grossUsd":"61.7054","hours":24,"basisBps":-1.06954298,"hourlyFundingUsd":0.00004133,"expectedFundingUsd":0.0009918,"slippageUsd":0.0022,"entryFeesUsd":0.03239514,"exitFeesUsd":0.03239592,"builderFeesUsd":0.061702,"totalCostUsd":0.12869306,"netExpectedPnlUsd":-0.12770126,"ifBasisClosesPnlUsd":-0.13100126,"breakevenHours":3114.16610234,"legs":[{"venue":"hyperliquid","symbol":"ETH","kind":"perp","side":"sell","quantity":"0.02","unitBase":"1","lotBase":"0.0001","tick":"0.1","limit":"1542.5","mid":1542.55,"entryVwap":1542.5,"exitVwap":1542.6,"entrySlippageUsd":0.001,"exitSlippageUsd":0.001,"fundingRate":0.0000101817,"intervalHours":1,"hourlyRate":0.0000101817,"feeBps":4.5},{"venue":"binance","symbol":"ETHUSDT","kind":"perp","side":"buy","quantity":"0.02","unitBase":"1","lotBase":"0.001","tick":"0.01","limit":"1542.72","mid":1542.715,"entryVwap":1542.72,"exitVwap":1542.71,"entrySlippageUsd":0.0001,"exitSlippageUsd":0.0001,"fundingRate":0.00007073,"intervalHours":8,"hourlyRate":0.00000884125,"feeBps":6}]}},"jsonrpc":"2.0","id":6}
+> {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"execute_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":0.02,"hours":24,"dryRun":false,"confirmLive":true}}}
+< {"result":{"content":[{"type":"text","text":"Requires --live, dryRun:false and confirmLive:true"}],"isError":true},"jsonrpc":"2.0","id":9}
+> {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"plan_hedge","arguments":{"coin":"eth-usd","exchange":"binance","baseSize":0.02,"hours":24}}}
+< {"result":{"content":[{"type":"text","text":"Invalid arguments. Check tool schema and omit credentials."}],"isError":true},"jsonrpc":"2.0","id":12}
+```
+
+Closing stdin ended the stdio server with exit code 0.
+
+**Streamable HTTP, live public data.** The HTTP scan returned 12 opportunities for Bitget, KuCoin, Kraken and Gate.io, with no failures.
+
+```text
+> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"plan_hedge","arguments":{"coin":"ETH","exchange":"bitget","baseSize":0.02,"hours":24}}}
+Response fields: {"dryRun":true,"baseSize":"0.02","commonLot":"0.01","grossUsd":"61.7292","hours":24,"basisBps":-1.00433809,"hourlyFundingUsd":0.00014442,"expectedFundingUsd":0.00346605,"slippageUsd":0.0022,"entryFeesUsd":0.03240762,"exitFeesUsd":0.0324084,"builderFeesUsd":0.061726,"totalCostUsd":0.12874202,"netExpectedPnlUsd":-0.12527597,"ifBasisClosesPnlUsd":-0.12837597,"breakevenHours":891.44976864,"legs":[{"venue":"hyperliquid","symbol":"ETH","kind":"perp","side":"sell","quantity":"0.02","limit":"1543.1","mid":1543.15},{"venue":"bitget","symbol":"ETHUSDT","kind":"perp","side":"buy","quantity":"0.02","limit":"1543.31","mid":1543.305}]}
+```
+
+```text
+> {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"execute_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":0.02,"hours":24,"dryRun":false,"confirmLive":true}}}
+< {"result":{"content":[{"type":"text","text":"Requires --live, dryRun:false and confirmLive:true"}],"isError":true},"jsonrpc":"2.0","id":9}
+```
+
+A POST with `Origin: https://evil.example` returned HTTP 403, and a POST with `Host: evil.example` returned HTTP 403. SIGTERM stopped the HTTP server with exit code 0.
+
+**Mocked `--live` submission.** These separate sessions used local mocked exchanges and disposable fake credentials. No real orders were sent.
+
+```text
+> {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"execute_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":0.42349,"hours":48,"dryRun":false,"confirmLive":true}}}
+< {"result":{"content":[{"type":"text","text":"{\"dryRun\":false,\"hedgeId\":\"b86942ec-a435-488e-9662-73710b818907\",\"baseSize\":\"0.42\",\"grossUsd\":\"84.504\",\"orders\":[{\"venue\":\"hyperliquid\",\"symbol\":\"ETH\",\"side\":\"sell\",\"orderId\":\"321\",\"state\":\"closed\",\"confirmedBase\":\"0.42\"},{\"venue\":\"binance\",\"symbol\":\"ETHUSDT\",\"side\":\"buy\",\"orderId\":\"123\",\"state\":\"closed\",\"confirmedBase\":\"0.2\"}],\"confirmedNetBase\":\"-0.22\",\"residualBase\":\"-0.22\",\"needsReview\":true}"}],"structuredContent":{"dryRun":false,"hedgeId":"b86942ec-a435-488e-9662-73710b818907","baseSize":"0.42","grossUsd":"84.504","orders":[{"venue":"hyperliquid","symbol":"ETH","side":"sell","orderId":"321","state":"closed","confirmedBase":"0.42"},{"venue":"binance","symbol":"ETHUSDT","side":"buy","orderId":"123","state":"closed","confirmedBase":"0.2"}],"confirmedNetBase":"-0.22","residualBase":"-0.22","needsReview":true}},"jsonrpc":"2.0","id":5}
+> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"execute_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":1,"hours":48,"dryRun":false,"confirmLive":true}}}
+< {"result":{"content":[{"type":"text","text":"Two orders and $100 gross maximum"}],"isError":true},"jsonrpc":"2.0","id":3}
+> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"execute_hedge","arguments":{"coin":"ETH","exchange":"binance","baseSize":0.42349,"hours":48,"dryRun":false,"confirmLive":true}}}
+< {"result":{"content":[{"type":"text","text":"Execution pending or unknown. Reconcile before another submission."}],"isError":true},"jsonrpc":"2.0","id":4}
+```
+
+The captured signed requests retained Binance's SDK client order prefix `x-AmC1cKnh`, Hyperliquid's `SIEBLY` referral and its builder field with fee 100. A second concurrent submission was refused, and an unknown order outcome blocked further submissions. Without `--live`, even a server supplied with fake credentials sent no signed requests. With `--live` and missing credentials, submission was refused.
 
 ## Exchange SDKs
 

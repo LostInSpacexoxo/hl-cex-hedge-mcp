@@ -114,6 +114,50 @@ function reply(path, body, headers, method) {
     ),
   };
   events.push(event);
+  if (route.includes("/futures/usdt/")) {
+    Object.assign(event, {
+      decimal: headers["x-gate-size-decimal"],
+      gateChannel: headers["x-gate-channel-id"],
+    });
+  }
+  if (match("/contracts/SOL_USDT"))
+    return {
+      name: "SOL_USDT",
+      type: "direct",
+      order_price_round: ".1",
+      order_size_min: headers["x-gate-size-decimal"] === "1" ? "0.1" : 0,
+      enable_decimal: true,
+      funding_rate: fundingRate,
+      funding_interval: 28800,
+      quanto_multiplier: ".01",
+    };
+  if (match("/usdt/order_book") && q.get("contract") === "SOL_USDT")
+    return {
+      asks: [
+        { p: "100.1", s: "0.5" },
+        { p: "100.2", s: "100" },
+      ],
+      bids: [
+        { p: "99.9", s: "0.2" },
+        { p: "99.8", s: "100" },
+      ],
+    };
+  if (route.includes("/futures/usdt/") && route.includes("/orders")) {
+    if (method === "POST" && payload?.contract === "SOL_USDT") {
+      Object.assign(event, {
+        size: payload.size,
+        signed: !!headers.sign,
+      });
+      return { id: 456 };
+    }
+    if (method === "GET" && match("/orders/456"))
+      return {
+        id: 456,
+        status: "finished",
+        left: headers["x-gate-size-decimal"] === "1" ? "-0.3" : 0,
+      };
+    if (method === "DELETE" && match("/orders/456")) return { id: 456 };
+  }
   if (match("/order/realtime"))
     return bybit({
       list: [{ orderId, orderStatus: "PartiallyFilled", cumExecQty: "0.2" }],

@@ -85,3 +85,33 @@ test("Hyperliquid signs the order and retains the SDK referral and builder", asy
     events.some((e) => e.builder?.f === 100 && e.builder.b && e.signed),
   );
 });
+
+test("Gate futures preserves fractional depth, order sizes and broker attribution", async () => {
+  events.length = 0;
+  const m = await central("gateio", "SOL", "perp");
+  assert.equal(m.lot.toFixed(), "0.001");
+  assert.equal(m.asks[0].size.toFixed(), "0.005");
+  assert.equal(m.bids[0].size.toFixed(), "0.002");
+  const order = ticket({
+    venue: "gateio",
+    symbol: "SOL_USDT",
+    kind: "perp",
+    side: "sell",
+    quantity: "42.1",
+    limit: "99.8",
+  });
+  const { id } = await order.submit();
+  assert.equal(String(id), "456");
+  const submitted = events.at(-1);
+  assert.equal(submitted.size, -42.1);
+  assert.equal(submitted.signed, true);
+  const status = await order.status(String(id));
+  assert.equal(status.state, "closed");
+  assert.equal(Number(status.filled), 41.8);
+  await order.cancel(String(id));
+  assert.equal(events.length, 5);
+  for (const e of events) {
+    assert.equal(e.decimal, "1", String(e.route));
+    assert.equal(e.gateChannel, "gateapinode", String(e.route));
+  }
+});

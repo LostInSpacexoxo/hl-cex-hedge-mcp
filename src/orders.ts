@@ -1,4 +1,4 @@
-import { network } from "./network.js";
+import { network, gateFuturesNetwork } from "./network.js";
 import { randomUUID } from "node:crypto";
 import { RestClient as Hyperliquid } from "@siebly/hyperliquid-api";
 import {
@@ -272,7 +272,10 @@ export function ticket(leg: Leg): Ticket {
       };
     }
     case "gateio": {
-      const c = new Gate({ apiKey, apiSecret }, network),
+      const c = new Gate(
+          { apiKey, apiSecret },
+          spot ? network : gateFuturesNetwork,
+        ),
         settle = "usdt" as const,
         currency_pair = symbol;
       return {

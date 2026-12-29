@@ -1,4 +1,4 @@
-import { network } from "./network.js";
+import { network, gateFuturesNetwork } from "./network.js";
 import { RestClient as Hyperliquid } from "@siebly/hyperliquid-api";
 import {
   SpotClient as KrakenSpot,
@@ -240,7 +240,7 @@ export async function central(
       );
     }
     case "gateio": {
-      const c = new Gate({}, network),
+      const c = new Gate({}, kind === "spot" ? network : gateFuturesNetwork),
         contract = coin + "_USDT";
       if (spot) {
         const args = { currency_pair: contract };
